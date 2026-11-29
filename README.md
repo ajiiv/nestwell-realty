@@ -2,6 +2,10 @@
 
 A real estate website for a fictional Nigerian agency, with a Node + Express backend: search and filter listings, property pages with a gallery and map, and enquiry forms that really save. An admin page shows the enquiries.
 
+**Live:** https://nestwell-realty.vercel.app · Admin: https://nestwell-realty.vercel.app/admin
+
+Deployed on Vercel from GitHub: every `git push` to `main` redeploys automatically. Online, enquiries are stored in Upstash Redis (connected in Vercel → Storage); on your PC they go to `data/enquiries.json`.
+
 ## Run it
 ```
 npm install
