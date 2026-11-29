@@ -195,6 +195,11 @@ ${all.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Received</th>
 <p style="margin-top:2rem"><a href="/">← Back to the website</a></p></div></main></body></html>`);
 });
 
+// On Vercel the website files are served by its CDN, but the bare "/"
+// still reaches Express, so send visitors to the home page file.
+// (On your PC, express.static answers "/" before this line is reached.)
+app.get("/", (req, res) => res.redirect(302, "/index.html"));
+
 // Anything else under /api is a 404 in JSON (not an HTML page)
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
 
