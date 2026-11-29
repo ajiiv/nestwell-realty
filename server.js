@@ -12,25 +12,25 @@
 // =========================================================
 
 import express from "express";
-import { readFile, writeFile } from "node:fs/promises";
 import { existsSync, appendFileSync } from "node:fs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { storage } from "./storage.js";
+// Importing the JSON (instead of reading the file) makes sure Vercel
+// packs the listings in with the server code.
+import properties from "./data/properties.json" with { type: "json" };
 
 const PORT = Number(process.env.PORT) || 4000;
-const ENQUIRIES_FILE = "data/enquiries.json";
+const ON_VERCEL = Boolean(process.env.VERCEL); // Vercel sets this automatically
 
-// ---- Admin password: from .env, or make one the first time and save it there ----
+// ---- Admin password ----
+// Online: set ADMIN_PASSWORD in Vercel's Environment Variables.
+// On your PC: made automatically the first time and saved in .env.
 let ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
-if (!ADMIN_PASSWORD) {
+if (!ADMIN_PASSWORD && !ON_VERCEL) {
   ADMIN_PASSWORD = randomBytes(9).toString("base64url");
   appendFileSync(".env", `${existsSync(".env") ? "\n" : ""}ADMIN_PASSWORD=${ADMIN_PASSWORD}\n`);
   console.log("Created an admin password and saved it in .env");
 }
-
-// ---- Load the listings once at startup ----
-// `await` waits for the file to be read. Reading files takes time, so Node
-// does it in the background (asynchronously) instead of freezing.
-const properties = JSON.parse(await readFile("data/properties.json", "utf8"));
 const INTERIORS = ["living", "kitchen", "bedroom", "bathroom"].map((r) => `images/interior-${r}.webp`);
 
 // The JSON stores only facts; picture paths are added here so the
@@ -64,8 +64,11 @@ function search({ status, city, type, beds, max, featured, sort } = {}) {
 
 // =========================================================
 const app = express();
+// On Vercel, requests pass through Vercel's network first; this makes
+// req.ip the visitor's real address (used by the spam limit).
+if (ON_VERCEL) app.set("trust proxy", true);
 app.use(express.json({ limit: "20kb" })); // read JSON sent by the browser (form data)
-app.use(express.static("public"));        // serve the website files
+app.use(express.static("public"));        // serve the website files (on Vercel, its CDN does this instead)
 
 // Every request gets logged in the terminal, so you can watch the site work
 app.use((req, res, next) => {
@@ -119,28 +122,9 @@ function validateEnquiry(body) {
   return { enquiry: e, errors };
 }
 
-async function readEnquiries() {
-  try {
-    return JSON.parse(await readFile(ENQUIRIES_FILE, "utf8"));
-  } catch {
-    return []; // no file yet = no enquiries yet
-  }
-}
-
-// Two enquiries arriving at the same moment could both read the file,
-// add one each, and the second save would wipe out the first.
-// This "queue" makes saves happen one after another.
-let saving = Promise.resolve();
-function saveEnquiry(enquiry) {
-  saving = saving.then(async () => {
-    const all = await readEnquiries();
-    all.push(enquiry);
-    await writeFile(ENQUIRIES_FILE, JSON.stringify(all, null, 2));
-  });
-  return saving;
-}
-
-// Simple spam protection: at most 5 enquiries per 10 minutes from one address
+// Simple spam protection: at most 5 enquiries per 10 minutes from one address.
+// (Kept in memory, so on Vercel it resets when the server sleeps: good
+// enough for a practice site; a real one would store it in Redis too.)
 const recent = new Map();
 function tooMany(ip) {
   const now = Date.now();
@@ -162,7 +146,7 @@ app.post("/api/enquiries", async (req, res) => {
   if (enquiry.propertyId) enquiry.propertyTitle = properties.find((p) => p.id === enquiry.propertyId).title;
 
   try {
-    await saveEnquiry(enquiry);
+    await storage.addEnquiry(enquiry);
   } catch (err) {
     console.error("Could not save enquiry:", err);
     return res.status(500).json({ error: "Sorry, something went wrong. Please try again." });
@@ -175,6 +159,7 @@ app.post("/api/enquiries", async (req, res) => {
 // ADMIN PAGE: see every enquiry (browser asks for a password)
 // =========================================================
 function requireAdmin(req, res, next) {
+  if (!ADMIN_PASSWORD) return res.status(503).send("Admin is switched off: set ADMIN_PASSWORD in Vercel's Environment Variables, then redeploy.");
   // "Basic auth": the browser sends "Basic base64(user:password)"
   const [, encoded = ""] = (req.headers.authorization || "").split(" ");
   const password = Buffer.from(encoded, "base64").toString().split(":").slice(1).join(":");
@@ -190,7 +175,7 @@ function requireAdmin(req, res, next) {
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 app.get("/admin", requireAdmin, async (req, res) => {
-  const all = (await readEnquiries()).toReversed(); // newest first
+  const all = await storage.listEnquiries(); // newest first
   const rows = all
     .map(
       (e) => `<tr>
@@ -213,7 +198,22 @@ ${all.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Received</th>
 // Anything else under /api is a 404 in JSON (not an HTML page)
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
 
-app.listen(PORT, () => {
-  console.log(`\nNestwell is live at http://localhost:${PORT}`);
-  console.log(`Admin page:        http://localhost:${PORT}/admin  (any username; password is ADMIN_PASSWORD in .env)\n`);
+// If anything above crashes, answer with a clean error instead of hanging.
+// (An error handler is recognised by having FOUR parameters.)
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: "Sorry, something went wrong." });
 });
+
+// On your PC we start listening ourselves; on Vercel, Vercel does it
+// using the app exported below.
+if (!ON_VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`\nNestwell is live at http://localhost:${PORT}`);
+    console.log(`Enquiries are saved to: ${storage.name}`);
+    console.log(`Admin page:        http://localhost:${PORT}/admin  (any username; password is ADMIN_PASSWORD in .env)\n`);
+  });
+}
+
+export default app;
