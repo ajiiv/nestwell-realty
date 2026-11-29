@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Property · Nestwell Realty</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="js/data.js" defer></script>
+  <script src="js/common.js" defer></script>
+  <script src="js/property.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="index.html"><span class="logo-mark" aria-hidden="true">N</span>Nestwell<span class="logo-light">Realty</span></a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span></span></button>
+      <nav id="site-nav" class="site-nav">
+        <a href="index.html">Home</a>
+        <a href="properties.html?status=sale">Buy</a>
+        <a href="properties.html?status=rent">Rent</a>
+        <a href="contact.html" class="btn btn-small">Contact us</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- property.js fills this page in from the ?id= in the address -->
+  <main class="section">
+    <div class="container" id="property">
+      <a class="link-back" href="properties.html">All properties</a>
+
+      <div class="detail-head">
+        <div>
+          <span class="badge" id="badge"></span>
+          <h1 class="page-title" id="title"></h1>
+          <p class="detail-place" id="place"></p>
+        </div>
+        <p class="detail-price" id="price"></p>
+      </div>
+
+      <div class="gallery">
+        <img class="gallery-main" id="main-photo" alt="" />
+        <div class="gallery-thumbs" id="thumbs" aria-label="More photos"></div>
+      </div>
+
+      <div class="detail-layout">
+        <div class="detail-main">
+          <ul class="key-facts" id="key-facts"></ul>
+
+          <h2>About this property</h2>
+          <p id="description"></p>
+
+          <h2>Features</h2>
+          <ul class="feature-list" id="features"></ul>
+
+          <h2>Location</h2>
+          <iframe class="map" id="map" title="Map of the property's area" loading="lazy"></iframe>
+          <p class="map-note">The pin shows the neighbourhood. The exact address is shared when you book a viewing.</p>
+        </div>
+
+        <aside class="enquiry-card">
+          <div class="agent">
+            <span class="agent-avatar" aria-hidden="true">AO</span>
+            <div>
+              <strong>Adaeze Okafor</strong>
+              <span>Senior agent · replies within a day</span>
+            </div>
+          </div>
+          <h2>Book a viewing</h2>
+          <form id="enquiry" class="form" novalidate>
+            <input type="hidden" name="property" id="enquiry-property" />
+            <label class="field"><span>Full name</span><input name="name" required autocomplete="name" /></label>
+            <label class="field"><span>Email</span><input name="email" type="email" required autocomplete="email" /></label>
+            <label class="field"><span>Phone (optional)</span><input name="phone" type="tel" autocomplete="tel" /></label>
+            <label class="field"><span>Message</span><textarea name="message" rows="4" required id="enquiry-message"></textarea></label>
+            <button type="submit" class="btn btn-block">Send enquiry</button>
+            <p class="form-status" tabindex="-1" role="status"></p>
+          </form>
+        </aside>
+      </div>
+
+      <section class="similar">
+        <h2>You might also like</h2>
+        <div class="grid" id="similar"></div>
+      </section>
+    </div>
+
+    <div class="container empty" id="not-found" hidden>
+      <h1 class="page-title">We couldn't find that property</h1>
+      <p>It may have been sold or let. <a href="properties.html">See all available properties</a>.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>Nestwell Realty</strong> · Lagos · Abuja · Kaduna · Port Harcourt</p>
+      <p class="footnote">Practice project: Nestwell Realty, its listings and prices are fictional. © <span id="year"></span></p>
+    </div>
+  </footer>
+</body>
+</html>

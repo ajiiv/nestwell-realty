@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Properties · Nestwell Realty</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="js/data.js" defer></script>
+  <script src="js/common.js" defer></script>
+  <script src="js/properties.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="index.html"><span class="logo-mark" aria-hidden="true">N</span>Nestwell<span class="logo-light">Realty</span></a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span></span></button>
+      <nav id="site-nav" class="site-nav">
+        <a href="index.html">Home</a>
+        <a href="properties.html?status=sale" data-status="sale">Buy</a>
+        <a href="properties.html?status=rent" data-status="rent">Rent</a>
+        <a href="contact.html" class="btn btn-small">Contact us</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section">
+    <div class="container">
+      <p class="eyebrow">Listings</p>
+      <h1 class="page-title" id="page-title">All properties</h1>
+
+      <!-- Filters: every change updates the list straight away -->
+      <form class="filters" id="filters" aria-label="Filter properties">
+        <label class="field">
+          <span>Buy or rent</span>
+          <select name="status">
+            <option value="">Both</option>
+            <option value="sale">Buy</option>
+            <option value="rent">Rent</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Location</span>
+          <select name="city">
+            <option value="">Any city</option>
+            <option>Lagos</option>
+            <option>Abuja</option>
+            <option>Kaduna</option>
+            <option>Port Harcourt</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Type</span>
+          <select name="type">
+            <option value="">Any type</option>
+            <option>House</option>
+            <option>Apartment</option>
+            <option>Duplex</option>
+            <option>Terrace</option>
+            <option>Bungalow</option>
+            <option>Penthouse</option>
+            <option>Studio</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Bedrooms</span>
+          <select name="beds">
+            <option value="">Any</option>
+            <option value="1">1+</option>
+            <option value="2">2+</option>
+            <option value="3">3+</option>
+            <option value="4">4+</option>
+            <option value="5">5+</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Max price (₦)</span>
+          <select name="max">
+            <option value="">No limit</option>
+            <option value="2000000">2 million</option>
+            <option value="5000000">5 million</option>
+            <option value="20000000">20 million</option>
+            <option value="50000000">50 million</option>
+            <option value="150000000">150 million</option>
+            <option value="300000000">300 million</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Sort by</span>
+          <select name="sort">
+            <option value="">Recommended</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="beds-desc">Most bedrooms</option>
+          </select>
+        </label>
+      </form>
+
+      <div class="results-bar">
+        <p id="count" aria-live="polite"></p>
+        <button type="button" class="link-button" id="reset">Clear filters</button>
+      </div>
+
+      <div class="grid" id="results"></div>
+
+      <div class="empty" id="empty" hidden>
+        <h2>No properties match those filters</h2>
+        <p>Try a higher price, fewer bedrooms or another city, or <a href="contact.html">tell us what you're looking for</a> and we'll keep an eye out.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>Nestwell Realty</strong> · Lagos · Abuja · Kaduna · Port Harcourt</p>
+      <p class="footnote">Practice project: Nestwell Realty, its listings and prices are fictional. © <span id="year"></span></p>
+    </div>
+  </footer>
+</body>
+</html>
