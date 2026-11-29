@@ -1,11 +1,19 @@
 // =========================================================
-// Property page: reads ?id=… from the address, finds that
-// property in PROPERTIES, and fills the page in.
+// Property page: reads ?id=… from the address, asks the server
+// for that property (GET /api/properties/:id), and fills the page in.
 // =========================================================
 
-document.addEventListener("DOMContentLoaded", () => {
-  const id = new URLSearchParams(location.search).get("id");
-  const p = PROPERTIES.find((x) => x.id === id);
+document.addEventListener("DOMContentLoaded", async () => {
+  const id = new URLSearchParams(location.search).get("id") || "";
+
+  let data;
+  try {
+    data = await getProperty(id); // { property, similar } or null
+  } catch {
+    showLoadError(document.getElementById("property"));
+    return;
+  }
+  const p = data?.property; // ?. = "if data is null, don't crash, just give undefined"
 
   if (!p) {
     document.getElementById("property").hidden = true;
@@ -77,16 +85,13 @@ document.addEventListener("DOMContentLoaded", () => {
   // ---- Enquiry form, pre-filled with this property ----
   const form = $("enquiry");
   function prefill() {
-    $("enquiry-property").value = `${p.title} (${p.area}, ${p.city}) [${p.id}]`;
+    $("enquiry-property").value = p.id; // the server looks up the title itself
     $("enquiry-message").value = `Hi, I'm interested in the ${p.title.toLowerCase()} in ${p.area}. When could I view it?`;
   }
   prefill();
   form.addEventListener("reset", () => setTimeout(prefill)); // after sending, get ready for another
   initEnquiryForm(form);
 
-  // ---- Similar: same city or same buy/rent, closest in price ----
-  const similar = PROPERTIES.filter((x) => x.id !== p.id && (x.city === p.city || x.status === p.status))
-    .sort((a, b) => (b.status === p.status) - (a.status === p.status) || Math.abs(a.price - p.price) - Math.abs(b.price - p.price))
-    .slice(0, 3);
-  $("similar").append(...similar.map(createCard));
+  // ---- Similar homes: the server already picked them ----
+  $("similar").append(...data.similar.map(createCard));
 });

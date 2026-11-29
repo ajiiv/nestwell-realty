@@ -1,16 +1,22 @@
-// Home page: show the featured listings and a tile for each city
+// Home page: featured listings and a tile per city, both from the server
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const featured = document.getElementById("featured");
-  PROPERTIES.filter((p) => p.featured).forEach((p) => featured.append(createCard(p)));
+  const cities = document.getElementById("cities");
+
+  let all;
+  try {
+    // Ask the server for every property (one request; we split it up below)
+    all = await getProperties();
+  } catch {
+    showLoadError(featured);
+    return;
+  }
+
+  all.filter((p) => p.featured).forEach((p) => featured.append(createCard(p)));
 
   // One tile per city, with a count and a photo from that city
-  const cities = document.getElementById("cities");
-  const byCity = new Map();
-  for (const p of PROPERTIES) {
-    if (!byCity.has(p.city)) byCity.set(p.city, []);
-    byCity.get(p.city).push(p);
-  }
+  const byCity = Map.groupBy(all, (p) => p.city); // { Lagos: [...], Abuja: [...] }
   for (const [city, list] of byCity) {
     const a = document.createElement("a");
     a.className = "city";

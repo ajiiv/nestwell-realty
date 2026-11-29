@@ -75,35 +75,43 @@ document.addEventListener("DOMContentLoaded", () => {
   if (year) year.textContent = new Date().getFullYear();
 });
 
-// ---- Enquiry forms ----
-// There's no server, so a "sent" enquiry is saved in this browser
-// (localStorage) to show the flow working. A real site would send it
-// to an email service or a small server instead.
+// ---- Enquiry forms: now really sent to the server ----
 function initEnquiryForm(form) {
   const status = form.querySelector(".form-status");
+  const button = form.querySelector("button[type=submit]");
+  const label = button.textContent; // "Send enquiry" / "Send message"
 
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    // The browser checks required fields and email format for us
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault(); // stop the browser reloading the page; we send it ourselves
+    form.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
+
+    // Quick check in the browser first (the server checks again)
     if (!form.checkValidity()) {
       form.reportValidity();
       return;
     }
+
     const enquiry = Object.fromEntries(new FormData(form));
-    enquiry.sentAt = new Date().toISOString();
+    button.disabled = true;
+    button.textContent = "Sending…";
+    status.className = "form-status";
+    status.textContent = "";
 
     try {
-      const saved = JSON.parse(localStorage.getItem("nestwell:enquiries")) || [];
-      saved.push(enquiry);
-      localStorage.setItem("nestwell:enquiries", JSON.stringify(saved));
-    } catch {
-      // Private browsing can block storage; the message below still shows
+      await sendEnquiry(enquiry); // waits until the server says "saved"
+      const firstName = String(enquiry.name || "").trim().split(" ")[0];
+      form.reset();
+      status.textContent = `Thanks${firstName ? ", " + firstName : ""}! An agent will get back to you within one working day.`;
+      status.className = "form-status success";
+    } catch (err) {
+      // Mark the fields the server rejected, and show its message
+      for (const name of Object.keys(err.fields || {})) form.elements[name]?.setAttribute("aria-invalid", "true");
+      status.textContent = Object.values(err.fields || {})[0] || err.message;
+      status.className = "form-status error";
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+      status.focus();
     }
-
-    const firstName = String(enquiry.name || "").trim().split(" ")[0];
-    form.reset();
-    status.textContent = `Thanks${firstName ? ", " + firstName : ""}! An agent will get back to you within one working day.`;
-    status.className = "form-status success";
-    status.focus();
   });
 }

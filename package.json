@@ -1,0 +1,14 @@
+{
+  "name": "nestwell-realty",
+  "version": "1.0.0",
+  "description": "Practice real estate website with an Express backend",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --watch --env-file-if-exists=.env server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

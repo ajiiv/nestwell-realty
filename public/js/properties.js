@@ -1,5 +1,5 @@
 // =========================================================
-// Listings page: filter + sort the PROPERTIES list.
+// Listings page: asks the server for listings that match the filters.
 // The filters live in the address bar (?city=Lagos&beds=3), so a
 // search from the home page arrives already filtered, and a
 // filtered page can be bookmarked or shared.
@@ -18,22 +18,24 @@ document.addEventListener("DOMContentLoaded", () => {
     if (form.elements[key]) form.elements[key].value = value;
   }
 
-  // 2. Show the properties that match the form
-  function render() {
+  // 2. Ask the SERVER for the properties that match the form.
+  //    The filtering now happens on the server (see search() in server.js).
+  let latest = 0; // if filters change quickly, only show the newest answer
+  async function render() {
     const f = Object.fromEntries(new FormData(form));
+    const ticket = ++latest;
+    results.setAttribute("aria-busy", "true");
 
-    let list = PROPERTIES.filter(
-      (p) =>
-        (!f.status || p.status === f.status) &&
-        (!f.city || p.city === f.city) &&
-        (!f.type || p.type === f.type) &&
-        (!f.beds || p.beds >= Number(f.beds)) &&
-        (!f.max || p.price <= Number(f.max)),
-    );
-
-    if (f.sort === "price-asc") list.sort((a, b) => a.price - b.price);
-    if (f.sort === "price-desc") list.sort((a, b) => b.price - a.price);
-    if (f.sort === "beds-desc") list.sort((a, b) => b.beds - a.beds);
+    let list;
+    try {
+      list = await getProperties(f); // -> GET /api/properties?city=…&beds=…
+    } catch {
+      showLoadError(results);
+      return;
+    } finally {
+      results.removeAttribute("aria-busy");
+    }
+    if (ticket !== latest) return; // a newer search already finished
 
     results.replaceChildren(...list.map(createCard));
     count.textContent = `${list.length} propert${list.length === 1 ? "y" : "ies"} found`;

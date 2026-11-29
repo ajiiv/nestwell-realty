@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="css/styles.css" />
-  <script src="js/data.js" defer></script>
+  <script src="js/api.js" defer></script>
   <script src="js/common.js" defer></script>
   <script src="js/property.js" defer></script>
 </head>
@@ -70,7 +70,8 @@
           </div>
           <h2>Book a viewing</h2>
           <form id="enquiry" class="form" novalidate>
-            <input type="hidden" name="property" id="enquiry-property" />
+            <input type="hidden" name="propertyId" id="enquiry-property" />
+            <input type="hidden" name="topic" value="viewing" />
             <label class="field"><span>Full name</span><input name="name" required autocomplete="name" /></label>
             <label class="field"><span>Email</span><input name="email" type="email" required autocomplete="email" /></label>
             <label class="field"><span>Phone (optional)</span><input name="phone" type="tel" autocomplete="tel" /></label>

@@ -1,1 +1,4 @@
 art-source/
+node_modules/
+.env
+data/enquiries.json

@@ -1,21 +1,40 @@
 # Nestwell Realty (practice project)
 
-A real estate website for a fictional Nigerian agency: search and filter listings, property pages with a photo gallery and map, and enquiry forms. Plain HTML, CSS and JavaScript, no build tools. Open `index.html` in a browser.
+A real estate website for a fictional Nigerian agency, with a Node + Express backend: search and filter listings, property pages with a gallery and map, and enquiry forms that really save. An admin page shows the enquiries.
 
-## Pages
-- `index.html`: home: hero search, featured homes, browse by city
-- `properties.html`: all listings with filters (buy/rent, city, type, bedrooms, max price, sort). Filters are kept in the address bar, e.g. `properties.html?city=Lagos&beds=3`
-- `property.html?id=…`: one property: gallery, key facts, features, map, "Book a viewing" form, similar homes
-- `contact.html`: contact form (`contact.html?topic=sell` pre-selects the topic)
+## Run it
+```
+npm install
+npm run dev
+```
+Then open http://localhost:4000. (`npm run dev` restarts the server whenever you save `server.js`.)
+
+- Admin page: http://localhost:4000/admin. Any username; the password is `ADMIN_PASSWORD` in `.env` (created automatically the first time).
+- The pages need the server now: opening the HTML files directly won't load listings.
 
 ## How it fits together
-- `js/data.js`: **all the listings**. Add or edit a property here and every page updates.
-- `js/common.js`: shared code: price formatting, property cards, mobile menu, enquiry forms
-- `js/home.js`, `js/properties.js`, `js/property.js`, `js/contact.js`: one script per page
-- `css/styles.css`: the whole look; colours are variables at the top
-- `images/`: web-sized photos (`name.webp` large, `name-sm.webp` for cards). Generated with Higgsfield (Z Image). Originals are in `art-source/` (not in git).
+```
+public/              the website (the only folder visitors can see)
+  *.html             pages
+  js/api.js          talks to the backend with fetch()
+  js/common.js       price format, property cards, menu, enquiry forms
+  js/home.js, properties.js, property.js, contact.js   one per page
+  css/styles.css     the whole look
+  images/            web-sized photos (Higgsfield, Z Image)
+data/
+  properties.json    the listings (edit here; restart the server)
+  enquiries.json     enquiries received (created on the first one; not in git)
+server.js            the backend
+```
 
-## Good to know
-- Forms don't send anywhere yet: there's no server. Enquiries are saved in the browser (localStorage key `nestwell:enquiries`) to show the flow. To make them real, connect a form service or a small server.
-- Maps use OpenStreetMap's free embed (no account or key needed).
-- Everything here (agency, agents, listings, prices) is made up.
+## API
+| Request | Returns |
+|---|---|
+| `GET /api/properties` | all listings; filters: `status` (sale/rent), `city`, `type`, `beds` (minimum), `max` (price), `featured=1`, `sort` (price-asc, price-desc, beds-desc) |
+| `GET /api/properties/:id` | `{ property, similar }`, or 404 |
+| `POST /api/enquiries` | JSON `{ name, email, phone?, message, topic?, propertyId? }` → 201 saved, 400 with field errors, 429 if too many |
+| `GET /admin` | enquiries table (password) |
+
+The server checks every enquiry field itself (never trusting the browser), limits each visitor to 5 enquiries per 10 minutes, escapes visitor text on the admin page, and saves enquiries one at a time so none get lost.
+
+Everything here (agency, agents, listings, prices) is made up.
