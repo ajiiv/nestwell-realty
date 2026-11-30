@@ -15,6 +15,7 @@ import express from "express";
 import { existsSync, appendFileSync } from "node:fs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { storage } from "./storage.js";
+import { rateLimit, bodyErrors } from "./rate-limit.js";
 // Importing the JSON (instead of reading the file) makes sure Vercel
 // packs the listings in with the server code.
 import properties from "./data/properties.json" with { type: "json" };
@@ -125,18 +126,10 @@ function validateEnquiry(body) {
 // Simple spam protection: at most 5 enquiries per 10 minutes from one address.
 // (Kept in memory, so on Vercel it resets when the server sleeps: good
 // enough for a practice site; a real one would store it in Redis too.)
-const recent = new Map();
-function tooMany(ip) {
-  const now = Date.now();
-  const times = (recent.get(ip) || []).filter((t) => now - t < 10 * 60_000);
-  times.push(now);
-  recent.set(ip, times);
-  return times.length > 5;
-}
+const enquiryLimit = rateLimit({ max: 5, windowMs: 10 * 60_000, message: "Too many messages. Please try again in a few minutes." });
 
 // ---- POST /api/enquiries : save a form ----
-app.post("/api/enquiries", async (req, res) => {
-  if (tooMany(req.ip)) return res.status(429).json({ error: "Too many messages. Please try again in a few minutes." });
+app.post("/api/enquiries", enquiryLimit, async (req, res) => {
 
   const { enquiry, errors } = validateEnquiry(req.body);
   if (Object.keys(errors).length) return res.status(400).json({ error: "Please fix the highlighted fields.", errors });
@@ -205,6 +198,7 @@ app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
 
 // If anything above crashes, answer with a clean error instead of hanging.
 // (An error handler is recognised by having FOUR parameters.)
+app.use(bodyErrors); // broken or oversized JSON -> 400 / 413, not 500
 app.use((err, req, res, next) => {
   console.error(err);
   if (res.headersSent) return next(err);
