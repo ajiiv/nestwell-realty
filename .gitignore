@@ -5,3 +5,4 @@ data/enquiries.json
 
 .vercel
 .env*
+!.env.example

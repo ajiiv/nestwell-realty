@@ -6,10 +6,11 @@
   "private": true,
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "dev": "node --watch --env-file-if-exists=.env server.js"
+    "dev": "node --watch --env-file-if-exists=.env server.js",
+    "seed:sql": "node supabase/make-seed.js"
   },
   "dependencies": {
-    "@upstash/redis": "^1.41.1",
+    "@supabase/supabase-js": "^2.120.0",
     "express": "^5.3.0"
   }
 }

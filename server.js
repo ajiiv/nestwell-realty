@@ -7,17 +7,14 @@
 //   1. Serves the website (everything in public/)
 //   2. API for listings:   GET  /api/properties?city=Lagos&beds=3
 //                          GET  /api/properties/:id
-//   3. Saves enquiries:    POST /api/enquiries   -> data/enquiries.json
+//   3. Saves enquiries:    POST /api/enquiries   -> Supabase (see db.js)
 //   4. Admin page:         GET  /admin           (password protected)
 // =========================================================
 
 import express from "express";
 import { existsSync, appendFileSync } from "node:fs";
-import { randomBytes, timingSafeEqual } from "node:crypto";
-import { storage } from "./storage.js";
-// Importing the JSON (instead of reading the file) makes sure Vercel
-// packs the listings in with the server code.
-import properties from "./data/properties.json" with { type: "json" };
+import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
+import { db } from "./db.js";
 
 const PORT = Number(process.env.PORT) || 4000;
 const ON_VERCEL = Boolean(process.env.VERCEL); // Vercel sets this automatically
@@ -42,25 +39,10 @@ const withImages = (p) => ({
   gallery: [`images/${p.id}.webp`, ...INTERIORS],
 });
 
-// ---- Search: the same idea as module-2/5-search.js ----
-const SORTS = {
-  "price-asc": (a, b) => a.price - b.price,
-  "price-desc": (a, b) => b.price - a.price,
-  "beds-desc": (a, b) => b.beds - a.beds,
-};
-
-function search({ status, city, type, beds, max, featured, sort } = {}) {
-  const results = properties.filter(
-    (p) =>
-      (!status || p.status === status) &&
-      (!city || p.city === city) &&
-      (!type || p.type === type) &&
-      (!beds || p.beds >= Number(beds)) &&
-      (!max || p.price <= Number(max)) &&
-      (!featured || p.featured === true),
-  );
-  return SORTS[sort] ? results.toSorted(SORTS[sort]) : results;
-}
+// Only these query-string filters are passed on to the database
+const FILTERS = ["status", "city", "type", "beds", "max", "featured", "sort"];
+const pickFilters = (query) =>
+  Object.fromEntries(FILTERS.filter((k) => typeof query[k] === "string" && query[k]).map((k) => [k, query[k]]));
 
 // =========================================================
 const app = express();
@@ -78,19 +60,19 @@ app.use((req, res, next) => {
 
 // ---- GET /api/properties : list, with optional filters in the query string ----
 // req.query is the part after "?" as an object: ?city=Lagos -> { city: "Lagos" }
-app.get("/api/properties", (req, res) => {
-  const results = search(req.query).map(withImages);
+// (Express 5 passes errors from async routes to the error handler at the bottom.)
+app.get("/api/properties", async (req, res) => {
+  const results = (await db.searchProperties(pickFilters(req.query))).map(withImages);
   res.json({ count: results.length, properties: results });
 });
 
 // ---- GET /api/properties/:id : one property + 3 similar ones ----
 // ":id" is a ROUTE PARAMETER: /api/properties/kaduna-bungalow -> req.params.id = "kaduna-bungalow"
-app.get("/api/properties/:id", (req, res) => {
-  const p = properties.find((x) => x.id === req.params.id);
+app.get("/api/properties/:id", async (req, res) => {
+  const p = await db.getProperty(req.params.id);
   if (!p) return res.status(404).json({ error: "Property not found" }); // 404 = not found
 
-  const similar = properties
-    .filter((x) => x.id !== p.id && (x.city === p.city || x.status === p.status))
+  const similar = (await db.relatedTo(p))
     .toSorted((a, b) => (b.status === p.status) - (a.status === p.status) || Math.abs(a.price - p.price) - Math.abs(b.price - p.price))
     .slice(0, 3);
 
@@ -104,7 +86,7 @@ app.get("/api/properties/:id", (req, res) => {
 // Never trust what the browser sends: check every field on the server too.
 // (The browser's checks can be skipped by anyone who sends a request directly.)
 const TOPICS = ["buy", "rent", "sell", "other", "viewing"];
-function validateEnquiry(body) {
+async function validateEnquiry(body) {
   const clean = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   const e = {
     name: clean(body?.name, 100),
@@ -112,8 +94,13 @@ function validateEnquiry(body) {
     phone: clean(body?.phone, 30),
     message: clean(body?.message, 2000),
     topic: TOPICS.includes(body?.topic) ? body.topic : body?.property ? "viewing" : "other",
-    propertyId: properties.some((p) => p.id === body?.propertyId) ? body.propertyId : null,
+    propertyId: null,
   };
+  // Only link the enquiry to a listing that really exists
+  if (typeof body?.propertyId === "string" && body.propertyId.length <= 100) {
+    const p = await db.getProperty(body.propertyId);
+    if (p) [e.propertyId, e.propertyTitle] = [p.id, p.title];
+  }
   const errors = {};
   if (!e.name) errors.name = "Please enter your name.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.email)) errors.email = "Please enter a valid email address.";
@@ -123,36 +110,27 @@ function validateEnquiry(body) {
 }
 
 // Simple spam protection: at most 5 enquiries per 10 minutes from one address.
-// (Kept in memory, so on Vercel it resets when the server sleeps: good
-// enough for a practice site; a real one would store it in Redis too.)
-const recent = new Map();
-function tooMany(ip) {
-  const now = Date.now();
-  const times = (recent.get(ip) || []).filter((t) => now - t < 10 * 60_000);
-  times.push(now);
-  recent.set(ip, times);
-  return times.length > 5;
-}
+// Counted in the database, so it still works after Vercel restarts the server.
+// The address is stored "hashed" (scrambled one way), never in plain text.
+const hashIp = (ip = "") => createHash("sha256").update(`nestwell:${ip}`).digest("hex").slice(0, 32);
 
 // ---- POST /api/enquiries : save a form ----
 app.post("/api/enquiries", async (req, res) => {
-  if (tooMany(req.ip)) return res.status(429).json({ error: "Too many messages. Please try again in a few minutes." });
-
-  const { enquiry, errors } = validateEnquiry(req.body);
-  if (Object.keys(errors).length) return res.status(400).json({ error: "Please fix the highlighted fields.", errors });
-
-  enquiry.id = randomBytes(6).toString("hex");
-  enquiry.receivedAt = new Date().toISOString();
-  if (enquiry.propertyId) enquiry.propertyTitle = properties.find((p) => p.id === enquiry.propertyId).title;
-
   try {
-    await storage.addEnquiry(enquiry);
+    const ipHash = hashIp(req.ip);
+    if ((await db.countRecentEnquiries(ipHash, 10 * 60_000)) >= 5)
+      return res.status(429).json({ error: "Too many messages. Please try again in a few minutes." });
+
+    const { enquiry, errors } = await validateEnquiry(req.body);
+    if (Object.keys(errors).length) return res.status(400).json({ error: "Please fix the highlighted fields.", errors });
+
+    const id = await db.addEnquiry({ ...enquiry, ipHash });
+    console.log(`📩 New enquiry from ${enquiry.name}${enquiry.propertyTitle ? ` about "${enquiry.propertyTitle}"` : ""}`);
+    res.status(201).json({ ok: true, id }); // 201 = created
   } catch (err) {
     console.error("Could not save enquiry:", err);
-    return res.status(500).json({ error: "Sorry, something went wrong. Please try again." });
+    res.status(500).json({ error: "Sorry, something went wrong. Please try again." });
   }
-  console.log(`📩 New enquiry from ${enquiry.name}${enquiry.propertyTitle ? ` about "${enquiry.propertyTitle}"` : ""}`);
-  res.status(201).json({ ok: true, id: enquiry.id }); // 201 = created
 });
 
 // =========================================================
@@ -175,7 +153,7 @@ function requireAdmin(req, res, next) {
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 app.get("/admin", requireAdmin, async (req, res) => {
-  const all = await storage.listEnquiries(); // newest first
+  const all = await db.listEnquiries(); // newest first
   const rows = all
     .map(
       (e) => `<tr>
@@ -216,7 +194,7 @@ app.use((err, req, res, next) => {
 if (!ON_VERCEL) {
   app.listen(PORT, () => {
     console.log(`\nNestwell is live at http://localhost:${PORT}`);
-    console.log(`Enquiries are saved to: ${storage.name}`);
+    console.log(`Database: ${db.name}`);
     console.log(`Admin page:        http://localhost:${PORT}/admin  (any username; password is ADMIN_PASSWORD in .env)\n`);
   });
 }
